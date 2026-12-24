@@ -252,9 +252,9 @@ export type License = {
     expires_at: string | null;
     days_left: number | null;
     auto_renew: boolean;
-    thresholds: number[];
-    custom_thresholds: boolean;
-    next_alert: { date: string; threshold: number } | null;
+    alerts_start: string | null;
+    next_alert: string | null;
+    reminding: boolean;
     recipients?: { id: number; name: string; email: string }[];
     recipients_count?: number;
     extra_recipients: string[];

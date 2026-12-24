@@ -30,29 +30,15 @@ class LicenseResource extends JsonResource
             'expires_at' => $this->expires_at?->toDateString(),
             'days_left' => $days,
             'auto_renew' => $this->auto_renew,
-            'thresholds' => $this->thresholds(),
-            'custom_thresholds' => (bool) $this->alert_days,
-            'next_alert' => $this->nextAlert($days),
+            'alerts_start' => $this->alertsStartOn()?->toDateString(),
+            'next_alert' => $this->nextAlertOn()?->toDateString(),
+            // Période de rappels en cours (à partir de 3 mois avant l'échéance)
+            'reminding' => $days !== null && $days <= License::alertStartDays(),
             'recipients' => $this->whenLoaded('recipients', fn () => $this->recipients->map->only('id', 'name', 'email')->values()),
             'recipients_count' => $this->whenLoaded('recipients', fn () => $this->recipients->count() + count($this->extra_recipients ?? [])),
             'extra_recipients' => $this->extra_recipients ?? [],
             'notes' => $this->notes,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
-    }
-
-    /** Prochain seuil à venir : date et nombre de jours avant l'échéance. @return array{date: string, threshold: int}|null */
-    private function nextAlert(?int $days): ?array
-    {
-        if ($days === null) {
-            return null;
-        }
-        foreach ($this->thresholds() as $t) { // du plus lointain au plus proche
-            if ($days > $t) {
-                return ['date' => $this->expires_at->copy()->subDays($t)->toDateString(), 'threshold' => $t];
-            }
-        }
-
-        return null;
     }
 }

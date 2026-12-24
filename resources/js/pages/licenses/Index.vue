@@ -130,7 +130,7 @@ const budgetHint = computed(
                 :value="kpis.critical"
                 :icon="AlarmClock"
                 :tone="kpis.critical ? 'danger' : 'default'"
-                hint="alertes envoyées chaque jour"
+                hint="rappels chaque semaine"
                 :href="licenses.index({ query: { status: 'critical' } })"
             />
             <KpiCard
@@ -320,9 +320,19 @@ const budgetHint = computed(
                                 <div
                                     v-if="l.next_alert"
                                     class="font-mono text-[11px]"
+                                    :class="
+                                        l.reminding
+                                            ? 'text-amber-700 dark:text-amber-300'
+                                            : ''
+                                    "
+                                    :title="
+                                        l.reminding
+                                            ? 'Rappel chaque semaine jusqu\'au renouvellement'
+                                            : 'Début des rappels hebdomadaires'
+                                    "
                                 >
-                                    J-{{ l.next_alert.threshold }} ·
-                                    {{ formatDate(l.next_alert.date) }}
+                                    {{ l.reminding ? 'rappel' : 'dès le' }}
+                                    {{ formatDate(l.next_alert) }}
                                 </div>
                             </td>
                         </tr>

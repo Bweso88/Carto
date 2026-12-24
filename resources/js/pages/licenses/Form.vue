@@ -26,7 +26,7 @@ const props = defineProps<{
         vendors: Option[];
         applications: Option[];
         users: (Option & { email: string })[];
-        defaultThresholds: number[];
+        alertRule: { start_days: number; interval_days: number };
     };
 }>();
 
@@ -58,7 +58,6 @@ const form = useForm({
     starts_at: str(props.values.starts_at),
     expires_at: str(props.values.expires_at),
     auto_renew: Boolean(props.values.auto_renew),
-    alert_days_text: str(props.values.alert_days_text) ?? '',
     recipient_ids: ((props.values.recipient_ids as number[]) ?? []).map(Number),
     extra_recipients_text: str(props.values.extra_recipients_text) ?? '',
     notes: str(props.values.notes),
@@ -68,34 +67,33 @@ const expiryRequired = computed(
     () => !['perpetual', 'other'].includes(form.type),
 );
 
-// Aperçu des dates d'alerte avec les seuils saisis (ou ceux par défaut)
-const thresholds = computed(() => {
-    const typed = form.alert_days_text
-        .split(/[\s,;]+/)
-        .map((v) => Number.parseInt(v, 10))
-        .filter((v) => Number.isInteger(v) && v >= 0);
-    const list = typed.length ? typed : props.options.defaultThresholds;
+// Aperçu des rappels : début 3 mois avant l'échéance, puis chaque semaine
+const addDays = (iso: string, days: number) => {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setDate(d.getDate() + days);
 
-    return [...new Set(list)].sort((a, b) => b - a);
-});
+    return d.toISOString().slice(0, 10);
+};
+const todayIso = new Date().toISOString().slice(0, 10);
 const preview = computed(() => {
     if (!form.expires_at) {
-        return [];
+        return null;
     }
 
-    const end = new Date(`${form.expires_at}T12:00:00`);
+    const rule = props.options.alertRule;
+    const start = addDays(form.expires_at, -rule.start_days);
+    const first = start < todayIso ? todayIso : start;
 
-    return thresholds.value.map((t) => {
-        const d = new Date(end);
-        d.setDate(d.getDate() - t);
-
-        return {
-            t,
-            date: d.toISOString().slice(0, 10),
-            past: d.getTime() < Date.now() - 86_400_000,
-        };
-    });
+    return {
+        start,
+        dates: [0, 1, 2].map((i) => addDays(first, i * rule.interval_days)),
+    };
 });
+const every = computed(() =>
+    props.options.alertRule.interval_days === 7
+        ? 'chaque semaine'
+        : `tous les ${props.options.alertRule.interval_days} jours`,
+);
 
 const recipientError = computed(
     () =>
@@ -109,13 +107,6 @@ const emailError = computed(
             k.startsWith('extra_recipients'),
         )?.[1],
 );
-const thresholdError = computed(
-    () =>
-        Object.entries(form.errors).find(([k]) =>
-            k.startsWith('alert_days'),
-        )?.[1],
-);
-
 function submit() {
     if (props.license) {
         form.put(licenses.update(props.license.id).url, {
@@ -372,52 +363,40 @@ function submit() {
                             <Checkbox v-model="form.auto_renew" />
                             Renouvellement automatique
                         </label>
-                        <FormField
-                            label="Alertes (jours avant l'échéance)"
-                            for="alert_days_text"
-                            :error="thresholdError"
-                            :hint="`Vide = seuils par défaut (${options.defaultThresholds.join(', ')}). 0 = le jour même.`"
-                        >
-                            <Input
-                                id="alert_days_text"
-                                v-model="form.alert_days_text"
-                                class="font-mono"
-                                :placeholder="
-                                    options.defaultThresholds.join(', ')
-                                "
-                            />
-                        </FormField>
-                        <div v-if="preview.length" class="rounded border p-2">
+                        <div class="rounded border p-2.5 text-xs">
                             <p
-                                class="mb-1.5 flex items-center gap-1.5 text-xs font-medium"
+                                class="mb-1 flex items-center gap-1.5 font-medium"
                             >
                                 <BellRing class="size-3.5 text-primary" />
-                                Calendrier des alertes
+                                Rappels
                             </p>
-                            <ul class="grid gap-0.5 font-mono text-xs">
+                            <p class="text-muted-foreground">
+                                À partir de
+                                {{
+                                    options.alertRule.start_days === 90
+                                        ? '3 mois'
+                                        : `${options.alertRule.start_days} jours`
+                                }}
+                                avant l'échéance, puis {{ every }}, même après
+                                l'expiration, jusqu'à ce que la date d'échéance
+                                soit mise à jour ici.
+                            </p>
+                            <ul
+                                v-if="preview"
+                                class="mt-2 grid gap-0.5 font-mono"
+                            >
                                 <li
-                                    v-for="p in preview"
-                                    :key="p.t"
+                                    v-for="(d, i) in preview.dates"
+                                    :key="d"
                                     class="flex justify-between"
-                                    :class="
-                                        p.past
-                                            ? 'text-muted-foreground line-through'
-                                            : ''
-                                    "
                                 >
                                     <span>{{
-                                        p.t === 0 ? 'Jour J' : `J-${p.t}`
+                                        i === 0 ? '1er rappel' : `${i + 1}e`
                                     }}</span>
-                                    <span>{{ formatDate(p.date) }}</span>
+                                    <span>{{ formatDate(d) }}</span>
                                 </li>
+                                <li class="text-muted-foreground">…</li>
                             </ul>
-                            <p
-                                v-if="preview.some((p) => p.past)"
-                                class="mt-1.5 text-[11px] text-muted-foreground"
-                            >
-                                Les seuils déjà passés sont regroupés en une
-                                seule alerte au prochain envoi.
-                            </p>
                         </div>
                     </div>
                 </Panel>

@@ -99,14 +99,16 @@ vérifier l'aperçu (créations, mises à jour, avertissements), puis confirmer.
 
 ## Alertes de licences
 
-Chaque licence a une date d'échéance, des seuils d'alerte (par défaut 90, 30, 15, 7, 1 et 0 jours)
-et des destinataires : comptes MeriMap et/ou adresses e-mail externes. Sans destinataire, les
-administrateurs sont prévenus.
+Chaque licence a une date d'échéance et des destinataires : comptes MeriMap et/ou adresses e-mail
+externes. Sans destinataire, les administrateurs sont prévenus.
+
+**Règle** : premier rappel **3 mois avant l'échéance**, puis **un rappel chaque semaine** — y compris
+après l'expiration — **jusqu'à la mise à jour de la date d'échéance** (renouvellement). La nouvelle
+date remet le compteur à zéro : les rappels reprendront 3 mois avant elle.
 
 La commande `php artisan merimap:license-alerts` (lancée chaque jour à 7 h par le planificateur)
-envoie un e-mail et une notification dans la cloche de MeriMap à chaque seuil franchi, une seule fois
-par seuil. Une licence créée tardivement reçoit un seul message qui regroupe les seuils déjà passés.
-Quand l'échéance est repoussée (renouvellement), le cycle d'alertes repart.
+envoie l'e-mail et la notification dans la cloche de MeriMap. Une licence enregistrée alors qu'elle
+est déjà dans les 3 mois (ou expirée) reçoit son premier rappel au prochain passage.
 
 ```sh
 php artisan merimap:license-alerts --dry-run            # ce qui partirait aujourd'hui

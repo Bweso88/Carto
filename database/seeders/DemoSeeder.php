@@ -138,7 +138,7 @@ class DemoSeeder extends Seeder
         $license('Microsoft 365 E3', ['type' => LicenseType::Subscription, 'vendor_id' => Vendor::firstOrCreate(['name' => 'Microsoft'])->id, 'application_id' => $ad->id,
             'quantity' => 320, 'metric' => 'utilisateurs', 'cost' => 48000000, 'billing_period' => BillingPeriod::Annual, 'starts_at' => $today->subMonths(10)->subDays(15), 'expires_at' => $today->addDays(45)]);
         $license('Certificat TLS portail clients', ['type' => LicenseType::Certificate, 'application_id' => $shop->id, 'reference' => 'CERT-WEB-2026',
-            'cost' => 350000, 'billing_period' => BillingPeriod::Annual, 'expires_at' => $today->addDays(12), 'alert_days' => [30, 15, 7, 1, 0]]);
+            'cost' => 350000, 'billing_period' => BillingPeriod::Annual, 'expires_at' => $today->addDays(12)]);
         $license('Maintenance SAP S/4HANA', ['type' => LicenseType::Support, 'vendor_id' => $sap, 'application_id' => $erpApp->id, 'reference' => 'SAP-MNT-0042',
             'cost' => 125000000, 'billing_period' => BillingPeriod::Annual, 'expires_at' => $today->subDays(3)]);
         $license('Sauvegarde serveurs', ['type' => LicenseType::Subscription, 'quantity' => 40, 'metric' => 'serveurs', 'cost' => 900000,

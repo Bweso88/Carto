@@ -31,6 +31,7 @@ class LicenseController extends Controller
     {
         $licenses = $this->filteredQuery($request)
             ->with(['vendor', 'application', 'recipients'])
+            ->withLastAlert()
             ->paginate(25)
             ->withQueryString()
             ->through(fn (License $l) => LicenseResource::make($l)->resolve());
@@ -105,17 +106,15 @@ class LicenseController extends Controller
                 'fallback' => $license->recipients->isEmpty() && ! $license->extra_recipients,
                 'list' => [...$users->pluck('email')->all(), ...$emails],
             ],
-            // Un envoi qui rattrape plusieurs seuils est tracé une fois par seuil : on les regroupe
-            'alerts' => $license->alerts()->limit(60)->get()
-                ->groupBy(fn ($a) => $a->sent_at->toIso8601String().'|'.$a->expires_at->toDateString())
-                ->map(fn ($group) => [
-                    'id' => $group->first()->id,
-                    'sent_at' => $group->first()->sent_at->toIso8601String(),
-                    'expires_at' => $group->first()->expires_at->toDateString(),
-                    'thresholds' => $group->pluck('threshold')->sortDesc()->values(),
-                    'days_left' => $group->first()->days_left,
-                    'recipients' => $group->first()->recipients,
-                ])->values()->take(30),
+            'alerts' => $license->alerts()->latest('sent_at')->latest('id')->limit(30)->get()->map(fn ($a) => [
+                'id' => $a->id,
+                'sent_at' => $a->sent_at->toIso8601String(),
+                'expires_at' => $a->expires_at->toDateString(),
+                'days_left' => $a->days_left,
+                'recipients' => $a->recipients,
+            ]),
+            'sentForCurrentExpiry' => $license->expires_at ? $license->alerts()->whereDate('expires_at', $license->expires_at->toDateString())->count() : 0,
+            'alertRule' => self::alertRule(),
             'mailer' => config('mail.default'),
         ]);
     }
@@ -134,7 +133,6 @@ class LicenseController extends Controller
                 'starts_at' => $license->starts_at?->toDateString(),
                 'expires_at' => $license->expires_at?->toDateString(),
                 'auto_renew' => $license->auto_renew,
-                'alert_days_text' => $license->alert_days ? implode(', ', $license->thresholds()) : '',
                 'extra_recipients_text' => implode("\n", $license->extra_recipients ?? []),
                 'recipient_ids' => $license->recipients->pluck('id')->all(),
             ],
@@ -185,6 +183,12 @@ class LicenseController extends Controller
     }
 
     // ----------------------------------------------------------------------
+
+    /** @return array{start_days: int, interval_days: int} */
+    private static function alertRule(): array
+    {
+        return ['start_days' => License::alertStartDays(), 'interval_days' => License::alertIntervalDays()];
+    }
 
     /** @return array<string, string|null> */
     private function filters(Request $request): array
@@ -242,7 +246,7 @@ class LicenseController extends Controller
                 ->map(fn ($a) => ['value' => (string) $a->id, 'label' => "{$a->name} · {$a->code}"])->all(),
             'users' => User::orderBy('name')->get(['id', 'name', 'email'])
                 ->map(fn ($u) => ['value' => (string) $u->id, 'label' => $u->name, 'email' => $u->email])->all(),
-            'defaultThresholds' => config('merimap.licenses.alert_days'),
+            'alertRule' => self::alertRule(),
         ];
     }
 }

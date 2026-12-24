@@ -14,13 +14,12 @@ class LicenseRequest extends FormRequest
         return $this->user()->can('edit-cmdb');
     }
 
-    /** Les champs texte « 90, 30, 7 » et « a@x.cg ; b@y.cg » deviennent des listes avant validation. */
+    /** Le champ texte « a@x.cg ; b@y.cg » devient une liste avant validation. */
     protected function prepareForValidation(): void
     {
         $split = fn (?string $v, string $pattern) => array_values(array_filter(array_map('trim', preg_split($pattern, (string) $v) ?: []), fn ($x) => $x !== ''));
 
         $this->merge([
-            'alert_days' => array_map(fn ($d) => is_numeric($d) ? (int) $d : $d, $split($this->input('alert_days_text'), '/[\s,;]+/')),
             'extra_recipients' => array_map('mb_strtolower', $split($this->input('extra_recipients_text'), '/[\s,;]+/')),
             'currency' => mb_strtoupper(trim((string) $this->input('currency', 'XAF'))) ?: 'XAF',
         ]);
@@ -46,8 +45,6 @@ class LicenseRequest extends FormRequest
                 'nullable', 'date', 'after_or_equal:starts_at',
             ],
             'auto_renew' => ['boolean'],
-            'alert_days' => ['array', 'max:12'],
-            'alert_days.*' => ['integer', 'min:0', 'max:730', 'distinct'],
             'extra_recipients' => ['array', 'max:20'],
             'extra_recipients.*' => ['email', 'max:255', 'distinct'],
             'recipient_ids' => ['array'],
@@ -60,7 +57,6 @@ class LicenseRequest extends FormRequest
     {
         return [
             'expires_at.required' => 'Indiquez la date d\'échéance : c\'est elle qui déclenche les alertes.',
-            'alert_days.*.integer' => 'Les seuils d\'alerte sont des nombres de jours, séparés par des virgules (ex. 90, 30, 7).',
             'extra_recipients.*.email' => '« :input » n\'est pas une adresse e-mail valide.',
             'currency.regex' => 'La devise s\'écrit en 3 lettres (XAF, EUR, USD…).',
         ];
@@ -72,7 +68,7 @@ class LicenseRequest extends FormRequest
             'name' => 'nom', 'reference' => 'référence', 'vendor_id' => 'éditeur', 'application_id' => 'application',
             'quantity' => 'quantité', 'metric' => 'unité', 'cost' => 'coût', 'currency' => 'devise',
             'billing_period' => 'périodicité', 'starts_at' => 'date de début', 'expires_at' => 'date d\'échéance',
-            'alert_days.*' => 'seuil d\'alerte', 'recipient_ids.*' => 'destinataire', 'notes' => 'notes',
+            'recipient_ids.*' => 'destinataire', 'notes' => 'notes',
         ];
     }
 
@@ -80,7 +76,6 @@ class LicenseRequest extends FormRequest
     public function licenseData(): array
     {
         $data = $this->safe()->except(['recipient_ids']);
-        $data['alert_days'] = $data['alert_days'] ?: null; // vide = seuils par défaut
         $data['extra_recipients'] = $data['extra_recipients'] ?: null;
 
         return $data;

@@ -30,10 +30,11 @@ const props = defineProps<{
         id: number;
         sent_at: string;
         expires_at: string;
-        thresholds: number[];
         days_left: number;
         recipients: string[];
     }[];
+    sentForCurrentExpiry: number;
+    alertRule: { start_days: number; interval_days: number };
     mailer: string;
 }>();
 
@@ -67,31 +68,16 @@ const dateTime = (iso: string) =>
         timeStyle: 'short',
     });
 
-// Calendrier : seuils, date de chaque alerte, déjà envoyée ou non
-const schedule = computed(() => {
-    const l = props.license;
-
-    if (!l.expires_at) {
-        return [];
-    }
-
-    const end = new Date(`${l.expires_at}T12:00:00`);
-
-    return l.thresholds.map((t) => {
-        const d = new Date(end);
-        d.setDate(d.getDate() - t);
-        const sent = props.alerts.find(
-            (a) => a.thresholds.includes(t) && a.expires_at === l.expires_at,
-        );
-
-        return {
-            t,
-            date: d.toISOString().slice(0, 10),
-            sent,
-            past: l.days_left !== null && l.days_left <= t,
-        };
-    });
-});
+const every = computed(() =>
+    props.alertRule.interval_days === 7
+        ? 'chaque semaine'
+        : `tous les ${props.alertRule.interval_days} jours`,
+);
+const startLabel = computed(() =>
+    props.alertRule.start_days === 90
+        ? '3 mois'
+        : `${props.alertRule.start_days} jours`,
+);
 </script>
 
 <template>
@@ -244,13 +230,6 @@ const schedule = computed(() => {
                                               : `J-${a.days_left}`
                                     }}</span
                                 >
-                                <span
-                                    v-if="a.thresholds.length > 1"
-                                    class="ml-1 text-xs text-muted-foreground"
-                                    >(rattrape les seuils J-{{
-                                        a.thresholds.join(', J-')
-                                    }})</span
-                                >
                             </span>
                             <span
                                 class="font-mono text-xs text-muted-foreground"
@@ -316,41 +295,49 @@ const schedule = computed(() => {
                 </Panel>
 
                 <Panel
-                    v-if="schedule.length"
-                    title="Calendrier des alertes"
-                    :description="
-                        license.custom_thresholds
-                            ? 'Seuils propres à cette licence'
-                            : 'Seuils par défaut'
-                    "
+                    v-if="license.expires_at"
+                    title="Rappels"
+                    :description="`Dès ${startLabel} avant l'échéance, puis ${every}`"
                 >
-                    <ul class="grid gap-1.5 text-sm">
-                        <li
-                            v-for="s in schedule"
-                            :key="s.t"
-                            class="flex items-center justify-between gap-2"
-                        >
-                            <span class="font-mono text-xs">{{
-                                s.t === 0 ? 'Jour J' : `J-${s.t}`
-                            }}</span>
-                            <span class="flex items-center gap-2">
-                                <span
-                                    class="text-xs"
-                                    :class="
-                                        s.past ? 'text-muted-foreground' : ''
+                    <dl class="grid gap-2 text-sm">
+                        <div class="flex justify-between gap-2">
+                            <dt class="text-muted-foreground">
+                                Début des rappels
+                            </dt>
+                            <dd>{{ formatDate(license.alerts_start) }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <dt class="text-muted-foreground">
+                                Prochain rappel
+                            </dt>
+                            <dd class="font-medium">
+                                {{ formatDate(license.next_alert) }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <dt class="text-muted-foreground">
+                                Envoyés pour cette échéance
+                            </dt>
+                            <dd>
+                                <ToneBadge
+                                    :tone="
+                                        sentForCurrentExpiry
+                                            ? 'warning'
+                                            : 'neutral'
                                     "
-                                    >{{ formatDate(s.date) }}</span
+                                    >{{ sentForCurrentExpiry }}</ToneBadge
                                 >
-                                <ToneBadge v-if="s.sent" tone="success"
-                                    >envoyée</ToneBadge
-                                >
-                                <ToneBadge v-else-if="s.past" tone="neutral"
-                                    >passée</ToneBadge
-                                >
-                                <ToneBadge v-else tone="info">prévue</ToneBadge>
-                            </span>
-                        </li>
-                    </ul>
+                            </dd>
+                        </div>
+                    </dl>
+                    <p
+                        class="mt-3 rounded border bg-muted/30 p-2 text-xs text-muted-foreground"
+                    >
+                        Les rappels continuent {{ every }}, même après
+                        l'expiration, jusqu'à ce que la date d'échéance soit
+                        mise à jour (bouton <strong>Modifier</strong> après le
+                        renouvellement).
+                    </p>
                 </Panel>
             </div>
         </div>

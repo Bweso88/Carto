@@ -12,8 +12,13 @@ return [
     'timezone' => env('MERIMAP_TIMEZONE', 'Africa/Brazzaville'),
 
     'licenses' => [
-        /* Seuils d'alerte par défaut (jours avant échéance) ; 0 = le jour de l'expiration. */
-        'alert_days' => array_map('intval', explode(',', (string) env('MERIMAP_LICENSE_ALERT_DAYS', '90,30,15,7,1,0'))),
+        /*
+         * Règle d'alerte : premier rappel N jours avant l'échéance (90 = 3 mois), puis un rappel
+         * tous les M jours (7 = chaque semaine), même après l'expiration, jusqu'à ce que la date
+         * d'échéance soit mise à jour dans MeriMap (renouvellement).
+         */
+        'alert_start_days' => (int) env('MERIMAP_LICENSE_ALERT_START_DAYS', 90),
+        'alert_interval_days' => (int) env('MERIMAP_LICENSE_ALERT_INTERVAL_DAYS', 7),
 
         /* Heure d'envoi quotidienne des alertes. */
         'alert_time' => env('MERIMAP_LICENSE_ALERT_TIME', '07:00'),

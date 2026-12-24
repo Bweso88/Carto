@@ -17,7 +17,7 @@ class LicenseExpiring extends Notification
 {
     use Queueable;
 
-    public function __construct(public License $license, public int $daysLeft, public bool $test = false) {}
+    public function __construct(public License $license, public int $daysLeft, public bool $test = false, public int $reminder = 1) {}
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -64,6 +64,10 @@ class LicenseExpiring extends Notification
             $mail->line("{$label} : {$value}");
         }
 
+        $interval = License::alertIntervalDays() === 7 ? 'chaque semaine' : 'tous les '.License::alertIntervalDays().' jours';
+        $mail->line(($this->reminder > 1 ? "Rappel n° {$this->reminder}. " : '')
+            ."Ce rappel vous sera renvoyé {$interval} jusqu'au renouvellement : une fois la licence renouvelée, mettez à jour sa date d'échéance dans MeriMap.");
+
         if ($this->test) {
             $mail->line('_Ceci est un envoi de test déclenché depuis MeriMap : la licence n\'a pas changé._');
         }
@@ -83,6 +87,7 @@ class LicenseExpiring extends Notification
             'message' => ucfirst($this->headline()).' (le '.$this->license->expires_at->locale('fr')->translatedFormat('j F Y').').',
             'days_left' => $this->daysLeft,
             'test' => $this->test,
+            'reminder' => $this->reminder,
             'url' => route('licenses.show', $this->license, absolute: false),
         ];
     }

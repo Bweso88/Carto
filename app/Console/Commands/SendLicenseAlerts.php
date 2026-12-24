@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
 #[Signature('merimap:license-alerts
     {--dry-run : Affiche les alertes qui partiraient, sans rien envoyer}
     {--date= : Simule une autre date (AAAA-MM-JJ)}')]
-#[Description('Envoie les alertes d\'échéance des licences (lancée chaque jour par le planificateur)')]
+#[Description('Envoie les rappels d\'échéance des licences : dès 3 mois avant, puis chaque semaine jusqu\'au renouvellement')]
 class SendLicenseAlerts extends Command
 {
     public function handle(LicenseAlerter $alerter): int
@@ -24,22 +24,23 @@ class SendLicenseAlerts extends Command
         $results = $alerter->run($today, (bool) $this->option('dry-run'));
 
         if ($results === []) {
-            $this->info("Aucune alerte à envoyer le {$today->toDateString()}.");
+            $this->info("Aucun rappel à envoyer le {$today->toDateString()}.");
 
             return self::SUCCESS;
         }
 
-        $this->table(['Licence', 'Échéance', 'Jours', 'Destinataires', 'Erreurs'], array_map(fn ($r) => [
+        $this->table(['Licence', 'Échéance', 'Jours', 'Rappel n°', 'Destinataires', 'Erreurs'], array_map(fn ($r) => [
             $r['license']->name,
             $r['license']->expires_at->toDateString(),
             $r['days_left'],
+            $r['reminder'],
             implode(', ', $r['recipients']) ?: '— personne —',
             implode(' · ', $r['errors']),
         ], $results));
 
         $this->option('dry-run')
             ? $this->info('Simulation : rien n\'a été envoyé.')
-            : $this->info(count($results).' alerte(s) traitée(s).');
+            : $this->info(count($results).' rappel(s) envoyé(s).');
 
         return collect($results)->contains(fn ($r) => $r['errors'] !== []) ? self::FAILURE : self::SUCCESS;
     }

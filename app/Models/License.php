@@ -26,13 +26,13 @@ use Illuminate\Support\Collection;
  * @property BillingPeriod|null $billing_period
  * @property CarbonInterface|null $starts_at
  * @property CarbonInterface|null $expires_at
- * @property list<int>|null $alert_days
+ * @property string|null $last_alert_at
  * @property list<string>|null $extra_recipients
  */
 #[Fillable([
     'name', 'reference', 'type', 'vendor_id', 'application_id', 'quantity', 'metric',
     'cost', 'currency', 'billing_period', 'starts_at', 'expires_at', 'auto_renew',
-    'alert_days', 'extra_recipients', 'notes',
+    'extra_recipients', 'notes',
 ])]
 class License extends Model
 {
@@ -48,7 +48,6 @@ class License extends Model
             'starts_at' => 'date',
             'expires_at' => 'date',
             'auto_renew' => 'boolean',
-            'alert_days' => 'array',
             'extra_recipients' => 'array',
             'cost' => 'decimal:2',
             'quantity' => 'integer',
@@ -76,7 +75,7 @@ class License extends Model
     /** @return HasMany<LicenseAlert, $this> */
     public function alerts(): HasMany
     {
-        return $this->hasMany(LicenseAlert::class)->latest('sent_at');
+        return $this->hasMany(LicenseAlert::class);
     }
 
     // ------------------------------------------------------------ échéance
@@ -102,14 +101,71 @@ class License extends Model
         return LicenseStatus::fromDaysLeft($this->daysLeft($today));
     }
 
-    /** @return list<int> seuils triés du plus lointain au plus proche */
-    public function thresholds(): array
-    {
-        $days = $this->alert_days ?: config('merimap.licenses.alert_days');
-        $days = array_values(array_unique(array_filter(array_map('intval', $days), fn ($d) => $d >= 0)));
-        rsort($days);
+    // ------------------------------------------------------------ rappels
 
-        return $days;
+    public static function alertStartDays(): int
+    {
+        return max(0, (int) config('merimap.licenses.alert_start_days'));
+    }
+
+    public static function alertIntervalDays(): int
+    {
+        return max(1, (int) config('merimap.licenses.alert_interval_days'));
+    }
+
+    /** Date du premier rappel (3 mois avant l'échéance par défaut). */
+    public function alertsStartOn(): ?CarbonImmutable
+    {
+        return $this->expires_at
+            ? CarbonImmutable::parse($this->expires_at->toDateString(), config('merimap.timezone'))->subDays(self::alertStartDays())
+            : null;
+    }
+
+    /** Jour du dernier rappel envoyé pour l'échéance actuelle (null si aucun). */
+    public function lastAlertOn(): ?CarbonImmutable
+    {
+        if ($this->expires_at === null) {
+            return null;
+        }
+        $last = array_key_exists('last_alert_at', $this->attributes)
+            ? $this->attributes['last_alert_at']
+            : $this->alerts()->whereDate('expires_at', $this->expires_at->toDateString())->max('sent_at');
+
+        return $last ? CarbonImmutable::parse($last)->setTimezone(config('merimap.timezone'))->startOfDay() : null;
+    }
+
+    /** Prochain rappel : au début de la période, puis une semaine après le précédent. */
+    public function nextAlertOn(?CarbonImmutable $today = null): ?CarbonImmutable
+    {
+        $start = $this->alertsStartOn();
+        if ($start === null) {
+            return null;
+        }
+        $today ??= self::today();
+        $last = $this->lastAlertOn();
+        $next = $last ? $last->addDays(self::alertIntervalDays()) : $start;
+
+        return $next->max($start)->max($today);
+    }
+
+    /** Rappel à envoyer ce jour-là ? */
+    public function alertDue(?CarbonImmutable $today = null): bool
+    {
+        $today ??= self::today();
+        $next = $this->nextAlertOn($today);
+
+        return $next !== null && $next->lessThanOrEqualTo($today);
+    }
+
+    /**
+     * Ajoute last_alert_at : dernier rappel envoyé pour l'échéance ACTUELLE
+     * (un renouvellement change la date, donc remet le compteur à zéro).
+     *
+     * @param  Builder<License>  $query
+     */
+    public function scopeWithLastAlert(Builder $query): void
+    {
+        $query->withMax(['alerts as last_alert_at' => fn (Builder $q) => $q->whereColumn('license_alerts.expires_at', 'licenses.expires_at')], 'sent_at');
     }
 
     /**

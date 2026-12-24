@@ -99,8 +99,9 @@ pour présenter la topologie et l'analyse d'impact. À ne pas lancer sur une bas
 
 ## 8. Alertes de licences : planificateur et e-mails
 
-Les alertes d'échéance partent **une fois par jour à 7 h (heure de Brazzaville)**, via la commande
-`merimap:license-alerts` lancée par le planificateur Laravel.
+Règle : premier rappel **3 mois avant l'échéance**, puis **chaque semaine** jusqu'à ce que la date
+d'échéance soit mise à jour dans MeriMap. La commande `merimap:license-alerts`, lancée par le
+planificateur Laravel **chaque jour à 7 h (heure de Brazzaville)**, envoie les rappels du jour.
 
 1. **Activer le planificateur** : dans l'environnement, ouvrez le cluster de l'application
    (carte _App compute_), puis activez **Scheduler** et enregistrez. Sans lui, aucune alerte ne part
@@ -129,7 +130,8 @@ Les alertes d'échéance partent **une fois par jour à 7 h (heure de Brazzavill
 Réglages facultatifs :
 
 ```ini
-MERIMAP_LICENSE_ALERT_DAYS=90,30,15,7,1,0   # seuils par défaut (jours avant échéance, 0 = jour J)
+MERIMAP_LICENSE_ALERT_START_DAYS=90         # premier rappel N jours avant l'échéance (3 mois)
+MERIMAP_LICENSE_ALERT_INTERVAL_DAYS=7       # puis un rappel tous les N jours (chaque semaine)
 MERIMAP_LICENSE_ALERT_TIME=07:00            # heure d'envoi
 MERIMAP_TIMEZONE=Africa/Brazzaville
 MERIMAP_LICENSE_FALLBACK_ADMINS=true        # sans destinataire désigné, prévenir les administrateurs

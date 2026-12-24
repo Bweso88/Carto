@@ -47,44 +47,59 @@ class LicenseTest extends TestCase
         $this->assertSame(3, License::dueWithin(90)->count());
     }
 
-    public function test_each_threshold_alerts_once_and_catches_up_in_one_message(): void
+    public function test_reminders_start_three_months_before_then_weekly_until_renewal(): void
     {
         Notification::fake();
         $owner = User::factory()->create();
-        $license = License::factory()->expiringIn(25)->create(['alert_days' => [90, 30, 7, 0], 'extra_recipients' => ['achats@exemple.cg']]);
+        $license = License::factory()->expiringIn(100)->create(['extra_recipients' => ['achats@exemple.cg']]);
         $license->recipients()->attach($owner);
         $alerter = app(LicenseAlerter::class);
+        $day = fn (int $offset) => $this->today()->addDays($offset);
 
-        // J-25 : seuils 90 et 30 franchis -> UN seul message
-        $results = $alerter->run($this->today());
-        $this->assertCount(1, $results);
-        Notification::assertSentTo($owner, LicenseExpiring::class, fn ($n, $channels) => $n->daysLeft === 25 && $channels === ['database', 'mail']);
-        Notification::assertSentOnDemand(LicenseExpiring::class, fn ($n, $channels, AnonymousNotifiable $to) => $to->routes['mail'] === 'achats@exemple.cg' && $channels === ['mail']);
-        $this->assertEqualsCanonicalizing([90, 30], LicenseAlert::pluck('threshold')->all());
+        // Plus de 3 mois avant : rien
+        $this->assertSame([], $alerter->run($day(0)));
+        $this->assertSame([], $alerter->run($day(9)));
 
-        // Le lendemain : rien de nouveau
-        $this->assertSame([], $alerter->run($this->today()->addDay()));
+        // J-90 : premier rappel, à la personne désignée et à l'adresse externe
+        $this->assertCount(1, $alerter->run($day(10)));
+        Notification::assertSentTo($owner, LicenseExpiring::class, fn ($n, $channels) => $n->daysLeft === 90 && $n->reminder === 1 && $channels === ['database', 'mail']);
+        Notification::assertSentOnDemand(LicenseExpiring::class, fn ($n, $channels, AnonymousNotifiable $to) => $to->routes['mail'] === 'achats@exemple.cg');
+        $this->assertEqualsCanonicalizing([$owner->email, 'achats@exemple.cg'], LicenseAlert::sole()->recipients);
 
-        // J-7 puis jour J
-        $this->assertCount(1, $alerter->run($this->today()->addDays(18)));
-        $this->assertCount(1, $alerter->run($this->today()->addDays(25)));
-        $this->assertSame([], $alerter->run($this->today()->addDays(26)));
-        Notification::assertSentToTimes($owner, LicenseExpiring::class, 3);
-        $this->assertEqualsCanonicalizing([$owner->email, 'achats@exemple.cg'], LicenseAlert::first()->recipients);
+        // Rien pendant 6 jours, puis un rappel par semaine
+        foreach (range(11, 16) as $d) {
+            $this->assertSame([], $alerter->run($day($d)), "jour {$d}");
+        }
+        $this->assertSame(2, $alerter->run($day(17))[0]['reminder']);
+        $this->assertSame([], $alerter->run($day(18)));
+        $this->assertCount(1, $alerter->run($day(24)));
+
+        // Après l'expiration : toujours chaque semaine
+        $this->assertCount(1, $alerter->run($day(105)));
+        $this->assertSame(-5, LicenseAlert::latest('id')->first()->days_left);
+        $this->assertCount(1, $alerter->run($day(112)));
+        $this->assertSame([], $alerter->run($day(113)));
+
+        // Mise à jour de l'échéance (renouvellement) : les rappels s'arrêtent
+        $license->update(['expires_at' => $license->expires_at->addYear()]);
+        $this->assertSame([], $alerter->run($day(119)));
+        $this->assertSame([], $alerter->run($day(200)));
+
+        // … et reprennent 3 mois avant la nouvelle échéance, compteur remis à zéro
+        $this->assertSame([], $alerter->run($license->fresh()->alertsStartOn()->subDay()));
+        $next = $alerter->run($license->fresh()->alertsStartOn());
+        $this->assertSame(1, $next[0]['reminder']);
+        Notification::assertSentToTimes($owner, LicenseExpiring::class, 6);
     }
 
-    public function test_renewal_restarts_the_cycle(): void
+    public function test_a_license_registered_late_is_reminded_at_once(): void
     {
         Notification::fake();
-        $license = License::factory()->expiringIn(5)->create(['alert_days' => [30, 7]]);
-        $license->recipients()->attach(User::factory()->create());
-        $alerter = app(LicenseAlerter::class);
+        User::factory()->admin()->create();
+        $license = License::factory()->expiringIn(-40)->create();
 
-        $this->assertCount(1, $alerter->run($this->today()));
-
-        $license->update(['expires_at' => $license->expires_at->addYear()]);
-        $this->assertSame([], $alerter->run($this->today()));
-        $this->assertCount(1, $alerter->run($this->today()->addYear()->subDays(20)));
+        $this->assertCount(1, app(LicenseAlerter::class)->run($this->today()));
+        $this->assertSame($this->today()->addWeek()->toDateString(), $license->fresh()->nextAlertOn()->toDateString());
     }
 
     public function test_admins_are_warned_when_nobody_is_designated(): void
@@ -100,19 +115,17 @@ class LicenseTest extends TestCase
         Notification::assertNotSentTo($reader, LicenseExpiring::class);
     }
 
-    public function test_old_expired_and_perpetual_licenses_are_not_alerted(): void
+    public function test_perpetual_and_distant_licenses_are_not_reminded(): void
     {
         Notification::fake();
         User::factory()->admin()->create();
-        License::factory()->expiringIn(-60)->create();
         License::factory()->perpetual()->create();
-        License::factory()->expiringIn(200)->create();
-        $recent = License::factory()->expiringIn(-2)->create();
+        License::factory()->expiringIn(91)->create();
+        $due = License::factory()->expiringIn(90)->create();
 
         $results = app(LicenseAlerter::class)->run($this->today());
 
-        $this->assertSame([$recent->id], array_map(fn ($r) => $r['license']->id, $results));
-        $this->assertSame(-2, $results[0]['days_left']);
+        $this->assertSame([$due->id], array_map(fn ($r) => $r['license']->id, $results));
     }
 
     public function test_alert_mail_is_in_french_with_a_link(): void
@@ -127,6 +140,7 @@ class LicenseTest extends TestCase
 
         $this->assertSame('[MeriMap] Licence « Suite bureautique » : expire dans 15 jours', $mail->subject);
         $this->assertStringContainsString('Éditeur X', $html);
+        $this->assertStringContainsString('renvoyé chaque semaine jusqu', $html);
         $this->assertStringContainsString(route('licenses.show', $license), $html);
         $this->assertStringContainsString('1 500 000 XAF', str_replace(["\u{202F}", "\u{A0}"], ' ', $html));
         $this->assertSame('a expiré depuis 3 jours', (new LicenseExpiring($license, -3))->headline());
@@ -152,13 +166,11 @@ class LicenseTest extends TestCase
             'billing_period' => 'annual',
             'starts_at' => '2026-01-01',
             'expires_at' => '2027-01-01',
-            'alert_days_text' => '60, 15 ; 1',
             'recipient_ids' => [$editor->id, $other->id],
             'extra_recipients_text' => "Achats@Exemple.cg\nsecurite@exemple.cg",
         ])->assertRedirect();
 
         $license = License::sole();
-        $this->assertSame([60, 15, 1], $license->alert_days);
         $this->assertSame(['achats@exemple.cg', 'securite@exemple.cg'], $license->extra_recipients);
         $this->assertSame('XAF', $license->currency);
         $this->assertCount(2, $license->recipients);
@@ -168,7 +180,7 @@ class LicenseTest extends TestCase
                 ->where('licenses.data.0.name', 'Antivirus postes')
                 ->where('licenses.data.0.recipients_count', 4));
         $this->actingAs($other)->get(route('licenses.show', $license))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('licenses/Show')->where('license.thresholds', [60, 15, 1]));
+            ->assertInertia(fn (Assert $page) => $page->component('licenses/Show')->where('license.alerts_start', '2026-10-03')->where('sentForCurrentExpiry', 0));
         $this->actingAs($other)->get(route('licenses.export'))->assertOk();
     }
 
@@ -192,7 +204,7 @@ class LicenseTest extends TestCase
 
         $this->actingAs($editor)->post(route('licenses.test-alert', $license))->assertRedirect()
             ->assertSessionHas('inertia.flash_data.toast.type', 'success');
-        $this->assertSame(0, LicenseAlert::count()); // un test n'entre pas dans l'historique
+        $this->assertSame(0, LicenseAlert::count()); // un test n'entre pas dans l'historique ni dans le rythme
 
         $notification = $editor->notifications()->sole();
         $this->assertTrue($notification->data['test']);
@@ -212,6 +224,7 @@ class LicenseTest extends TestCase
         Notification::fake();
         User::factory()->admin()->create(['email' => 'admin@exemple.cg']);
         License::factory()->expiringIn(10)->create(['name' => 'Sauvegarde']);
+        License::factory()->expiringIn(300)->create();
 
         $this->artisan('merimap:license-alerts', ['--dry-run' => true])
             ->expectsOutputToContain('Simulation')
@@ -219,7 +232,7 @@ class LicenseTest extends TestCase
         Notification::assertNothingSent();
 
         $this->artisan('merimap:license-alerts', ['--date' => $this->today()->subYear()->toDateString()])
-            ->expectsOutputToContain('Aucune alerte')
+            ->expectsOutputToContain('Aucun rappel')
             ->assertSuccessful();
 
         $this->artisan('merimap:license-alerts')->assertSuccessful();
