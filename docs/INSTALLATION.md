@@ -255,6 +255,16 @@ faite juste avant la mise à jour (§10).
 ```
 
 Sauvegardez aussi `/var/www/merimap/shared/` (fichier `.env` et clé `APP_KEY` compris).
+
+**Planificateur (alertes de licences)** : ajoutez aussi, pour l'utilisateur du site
+(`sudo crontab -u www-data -e`) :
+
+```cron
+* * * * * cd /var/www/merimap/current && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Renseignez le relais SMTP de l'entreprise dans `.env` (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_FROM_ADDRESS`…), puis testez depuis une fiche licence (**Envoyer une alerte de test**).
 **Faites une sauvegarde manuelle avant chaque mise à jour.**
 
 ---

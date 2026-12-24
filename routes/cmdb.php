@@ -6,6 +6,8 @@ use App\Http\Controllers\Cmdb\ApplicationImportController;
 use App\Http\Controllers\Cmdb\DashboardController;
 use App\Http\Controllers\Cmdb\DeploymentController;
 use App\Http\Controllers\Cmdb\ImpactController;
+use App\Http\Controllers\Cmdb\LicenseController;
+use App\Http\Controllers\Cmdb\NotificationController;
 use App\Http\Controllers\Cmdb\ReferenceController;
 use App\Http\Controllers\Cmdb\ServerController;
 use App\Http\Controllers\Cmdb\ServerImportController;
@@ -21,6 +23,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('topology', TopologyController::class)->name('topology');
     Route::get('impact', ImpactController::class)->name('impact');
     Route::get('references/{type?}', [ReferenceController::class, 'index'])->name('references.index');
+    Route::get('licenses/export', [LicenseController::class, 'export'])->name('licenses.export');
+
+    // Notifications de l'utilisateur connecté (cloche)
+    Route::post('notifications/read', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::get('notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
 
     // Écriture : contributeurs et administrateurs
     Route::middleware('can:edit-cmdb')->group(function () {
@@ -38,6 +45,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::resource('servers', ServerController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
         Route::resource('applications', ApplicationController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+        Route::resource('licenses', LicenseController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+        Route::post('licenses/{license}/test-alert', [LicenseController::class, 'testAlert'])->name('licenses.test-alert');
 
         Route::post('applications/{application}/deployments', [DeploymentController::class, 'store'])->name('deployments.store');
         Route::delete('deployments/{deployment}', [DeploymentController::class, 'destroy'])->name('deployments.destroy');
@@ -51,4 +60,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('servers', ServerController::class)->only(['index', 'show']);
     Route::resource('applications', ApplicationController::class)->only(['index', 'show']);
+    Route::resource('licenses', LicenseController::class)->only(['index', 'show']);
 });

@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     AppWindow,
     Flame,
+    KeyRound,
     LayoutGrid,
     Library,
     Network,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard, impact, topology } from '@/routes';
 import applications from '@/routes/applications';
+import licenses from '@/routes/licenses';
 import references from '@/routes/references';
 import servers from '@/routes/servers';
 import type { NavItem } from '@/types';
@@ -59,6 +61,12 @@ const consoleItems = computed<NavItem[]>(() => [
         href: impact(),
         icon: Flame,
         isActive: startsWith('/impact'),
+    },
+    {
+        title: 'Licences',
+        href: licenses.index(),
+        icon: KeyRound,
+        isActive: startsWith('/licenses'),
     },
 ]);
 

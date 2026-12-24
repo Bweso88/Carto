@@ -103,7 +103,23 @@ php artisan kerberos:import --dry-run
 php artisan kerberos:import
 ```
 
-## 7. Sauvegardes et mises à jour
+## 7. Alertes de licences (planificateur)
+
+Les alertes d'échéance des licences sont envoyées par le planificateur Laravel, qui doit tourner
+chaque minute. Dans PowerShell **en administrateur** :
+
+```powershell
+$action  = New-ScheduledTaskAction -Execute "C:\wamp64\bin\php\php8.3.x\php.exe" -Argument "artisan schedule:run" -WorkingDirectory "C:\wamp64\www\merimap"
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName "MeriMap - planificateur" -Action $action -Trigger $trigger -User "SYSTEM" -RunLevel Highest
+```
+
+Adaptez les chemins de `php.exe` et du dossier MeriMap (avec XAMPP : `C:\xampp\php\php.exe` et
+`C:\xampp\htdocs\merimap`). Renseignez ensuite le relais SMTP de l'entreprise dans `.env`
+(`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM_ADDRESS`), puis testez avec le bouton
+**Envoyer une alerte de test** d'une fiche licence.
+
+## 8. Sauvegardes et mises à jour
 
 Sauvegarde manuelle : `powershell -ExecutionPolicy Bypass -File deploy\windows\backup.ps1`
 (fichiers dans `C:\merimap\backups`, 30 jours conservés).

@@ -3,16 +3,19 @@
 namespace Database\Seeders;
 
 use App\Enums\ApplicationType as Type;
+use App\Enums\BillingPeriod;
 use App\Enums\Criticality as Crit;
 use App\Enums\DataClassification;
 use App\Enums\DeploymentRole as Role;
 use App\Enums\FlowProtocol as Proto;
+use App\Enums\LicenseType;
 use App\Enums\ServerKind as Kind;
 use App\Enums\TechnologyCategory as Cat;
 use App\Models\Application;
 use App\Models\ApplicationFlow;
 use App\Models\BusinessDomain;
 use App\Models\Environment;
+use App\Models\License;
 use App\Models\Server;
 use App\Models\Site;
 use App\Models\Team;
@@ -128,5 +131,19 @@ class DemoSeeder extends Seeder
         $flow($erpApp, $ad, Proto::Ldap, ['port' => 636]);
         // Flux non chiffré : à remonter en gouvernance
         $flow($backoffice, $erpApp, Proto::Rest, ['port' => 8080, 'is_encrypted' => false, 'is_critical' => false, 'description' => 'HTTP en clair — violation PSSI']);
+
+        // --- Licences (fictives) : échéances variées pour voir les alertes ---
+        $today = License::today();
+        $license = fn (string $name, array $attrs) => License::updateOrCreate(['name' => $name], $attrs);
+        $license('Microsoft 365 E3', ['type' => LicenseType::Subscription, 'vendor_id' => Vendor::firstOrCreate(['name' => 'Microsoft'])->id, 'application_id' => $ad->id,
+            'quantity' => 320, 'metric' => 'utilisateurs', 'cost' => 48000000, 'billing_period' => BillingPeriod::Annual, 'starts_at' => $today->subMonths(10)->subDays(15), 'expires_at' => $today->addDays(45)]);
+        $license('Certificat TLS portail clients', ['type' => LicenseType::Certificate, 'application_id' => $shop->id, 'reference' => 'CERT-WEB-2026',
+            'cost' => 350000, 'billing_period' => BillingPeriod::Annual, 'expires_at' => $today->addDays(12), 'alert_days' => [30, 15, 7, 1, 0]]);
+        $license('Maintenance SAP S/4HANA', ['type' => LicenseType::Support, 'vendor_id' => $sap, 'application_id' => $erpApp->id, 'reference' => 'SAP-MNT-0042',
+            'cost' => 125000000, 'billing_period' => BillingPeriod::Annual, 'expires_at' => $today->subDays(3)]);
+        $license('Sauvegarde serveurs', ['type' => LicenseType::Subscription, 'quantity' => 40, 'metric' => 'serveurs', 'cost' => 900000,
+            'billing_period' => BillingPeriod::Monthly, 'auto_renew' => true, 'expires_at' => $today->addDays(160)]);
+        $license('Windows Server Datacenter', ['type' => LicenseType::Perpetual, 'vendor_id' => Vendor::firstOrCreate(['name' => 'Microsoft'])->id,
+            'quantity' => 64, 'metric' => 'cœurs', 'cost' => 30000000, 'billing_period' => BillingPeriod::Once, 'expires_at' => null]);
     }
 }

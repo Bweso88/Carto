@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Cmdb;
 
 use App\Enums\Criticality;
+use App\Enums\LicenseStatus;
 use App\Enums\ServerKind;
 use App\Enums\ServerStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\ApplicationFlow;
+use App\Models\License;
 use App\Models\Server;
 use App\Models\Technology;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,6 +50,16 @@ class DashboardController extends Controller
                     'id' => $a->id, 'code' => $a->code, 'name' => $a->name,
                     'servers_count' => $a->deployments_count, 'dependents_count' => $a->incoming_flows_count,
                 ]),
+            'licenses' => [
+                'expired' => License::withStatus(LicenseStatus::Expired)->count(),
+                'critical' => License::withStatus(LicenseStatus::Critical)->count(),
+                'expiring' => License::withStatus(LicenseStatus::Expiring)->count(),
+                'items' => License::dueWithin(90)->with('vendor')->orderBy('expires_at')->limit(6)->get()
+                    ->map(fn (License $l) => [
+                        'id' => $l->id, 'name' => $l->name, 'vendor' => $l->vendor?->name,
+                        'expires_at' => $l->expires_at->toDateString(), 'days_left' => $l->daysLeft(),
+                    ]),
+            ],
             'obsoleteServers' => (clone $activeServers)->whereIn('os_id', $obsoleteTechIds)->with('os')->orderBy('hostname')->limit(8)->get()
                 ->map(fn (Server $s) => ['id' => $s->id, 'hostname' => $s->hostname, 'os' => $s->os->label(), 'since' => ($s->os->end_of_life_at ?? $s->os->end_of_support_at)->toDateString()]),
         ]);

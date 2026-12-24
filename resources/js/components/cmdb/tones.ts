@@ -28,6 +28,10 @@ const map: Record<string, Tone> = {
     technical: 'accent',
     saas: 'neutral',
     database: 'accent',
+    // état d'une licence
+    expired: 'danger',
+    expiring: 'warning',
+    unlimited: 'neutral',
 };
 
 export function toneOf(value: EnumValue | string | null | undefined): Tone {

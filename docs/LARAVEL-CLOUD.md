@@ -62,8 +62,11 @@ CACHE_STORE=database
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
 MERIMAP_REGISTRATION=false
+APP_URL=https://votre-adresse.laravel.cloud
 MAIL_MAILER=log
 ```
+
+`APP_URL` doit être l'adresse publique de MeriMap : c'est elle qui sert de lien dans les e-mails d'alerte.
 
 Vérifiez que `APP_KEY` est bien présent dans la liste. S'il manque, générez-en un sur votre poste
 avec `php artisan key:generate --show` et collez la valeur.
@@ -94,7 +97,45 @@ php artisan db:seed --class=DemoSeeder --force
 Ajoute un jeu réaliste (hyperviseurs, VMs, ERP, passerelle de paiement, Active Directory, flux…)
 pour présenter la topologie et l'analyse d'impact. À ne pas lancer sur une base contenant de vraies données.
 
-## 8. Et les données Kerberos ?
+## 8. Alertes de licences : planificateur et e-mails
+
+Les alertes d'échéance partent **une fois par jour à 7 h (heure de Brazzaville)**, via la commande
+`merimap:license-alerts` lancée par le planificateur Laravel.
+
+1. **Activer le planificateur** : dans l'environnement, ouvrez le cluster de l'application
+   (carte _App compute_), puis activez **Scheduler** et enregistrez. Sans lui, aucune alerte ne part
+   (la cloche et le tableau de bord restent à jour).
+2. **Configurer l'envoi d'e-mails** : avec `MAIL_MAILER=log`, les alertes n'arrivent que dans la cloche
+   de MeriMap. Pour de vrais e-mails, renseignez un serveur SMTP accessible depuis Internet :
+
+    ```ini
+    MAIL_MAILER=smtp
+    MAIL_HOST=smtp.votre-fournisseur.com
+    MAIL_PORT=587
+    MAIL_USERNAME=...
+    MAIL_PASSWORD=...
+    MAIL_SCHEME=smtp
+    MAIL_FROM_ADDRESS=merimap@votre-domaine.cg
+    MAIL_FROM_NAME=MeriMap
+    ```
+
+    Un serveur Exchange interne n'est pas joignable depuis Laravel Cloud : utilisez Microsoft 365
+    (`smtp.office365.com`, port 587, compte dédié avec SMTP authentifié), ou un service d'envoi
+    (Brevo, Mailgun, Postmark…). Lors de l'installation interne, le relais SMTP de l'entreprise convient.
+
+3. **Vérifier** : sur une fiche licence, bouton **Envoyer une alerte de test**. Un message d'erreur
+   s'affiche si l'envoi échoue. En ligne de commande : `php artisan merimap:license-alerts --dry-run`.
+
+Réglages facultatifs :
+
+```ini
+MERIMAP_LICENSE_ALERT_DAYS=90,30,15,7,1,0   # seuils par défaut (jours avant échéance, 0 = jour J)
+MERIMAP_LICENSE_ALERT_TIME=07:00            # heure d'envoi
+MERIMAP_TIMEZONE=Africa/Brazzaville
+MERIMAP_LICENSE_FALLBACK_ADMINS=true        # sans destinataire désigné, prévenir les administrateurs
+```
+
+## 9. Et les données Kerberos ?
 
 Laravel Cloud est sur Internet : il ne peut pas joindre la base `carto` de votre réseau interne,
 et il ne faut pas l'exposer. Deux options :

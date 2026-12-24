@@ -19,6 +19,7 @@ Stack : **Laravel 13** (PHP 8.3+) · **Inertia 3** · **Vue 3 + TypeScript** · 
 | **Serveurs**         | Liste filtrable (recherche par nom, FQDN ou IP), export CSV, fiche (applications hébergées, VMs, matériel), création/modification                                                   |
 | **Topologie & flux** | Graphe interactif applications → serveurs → hyperviseurs, filtres (environnement, domaine), vue centrée sur une application, inspecteur, flux en clair signalés                     |
 | **Analyse d'impact** | Panne simulée de serveurs et/ou d'applications : score, applications indisponibles ou dégradées, utilisateurs touchés, arbre de cascade, graphe de propagation, équipes à mobiliser |
+| **Licences**         | Licences, abonnements, maintenances et certificats : échéances, coûts, budget annuel, personnes à prévenir, calendrier et historique des alertes, envoi de test, export CSV         |
 | **Référentiels**     | Sites, environnements, équipes, éditeurs, domaines métier, technologies et dates de fin de support                                                                                  |
 
 Les filtres sont dans l'URL : une vue filtrée se partage par simple copier-coller du lien.
@@ -95,6 +96,25 @@ vérifier l'aperçu (créations, mises à jour, avertissements), puis confirmer.
 - Un serveur déjà connu (même nom, majuscules ignorées) est complété ; une cellule vide n'efface jamais
   une valeur existante. Relancer le même fichier ne crée aucun doublon.
 - En ligne de commande : `php artisan merimap:import-servers fichier.xlsx --dry-run`
+
+## Alertes de licences
+
+Chaque licence a une date d'échéance, des seuils d'alerte (par défaut 90, 30, 15, 7, 1 et 0 jours)
+et des destinataires : comptes MeriMap et/ou adresses e-mail externes. Sans destinataire, les
+administrateurs sont prévenus.
+
+La commande `php artisan merimap:license-alerts` (lancée chaque jour à 7 h par le planificateur)
+envoie un e-mail et une notification dans la cloche de MeriMap à chaque seuil franchi, une seule fois
+par seuil. Une licence créée tardivement reçoit un seul message qui regroupe les seuils déjà passés.
+Quand l'échéance est repoussée (renouvellement), le cycle d'alertes repart.
+
+```sh
+php artisan merimap:license-alerts --dry-run            # ce qui partirait aujourd'hui
+php artisan merimap:license-alerts --date=2027-01-15    # simuler une date
+```
+
+En installation interne, le planificateur se lance avec une tâche planifiée qui exécute
+`php artisan schedule:run` chaque minute (cron sous Linux, Planificateur de tâches sous Windows).
 
 ## Modèle de données
 

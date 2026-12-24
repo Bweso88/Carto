@@ -6,6 +6,7 @@ import {
     ArrowRight,
     Cpu,
     GitBranch,
+    KeyRound,
     MapPinned,
     Server,
     ShieldAlert,
@@ -15,8 +16,11 @@ import KpiCard from '@/components/cmdb/KpiCard.vue';
 import PageHeader from '@/components/cmdb/PageHeader.vue';
 import Panel from '@/components/cmdb/Panel.vue';
 import ToneBadge from '@/components/cmdb/ToneBadge.vue';
+import DeadlineBadge from '@/components/licenses/DeadlineBadge.vue';
+import { formatDate } from '@/components/licenses/format';
 import { dashboard, impact, topology } from '@/routes';
 import applications from '@/routes/applications';
+import licenses_ from '@/routes/licenses';
 import servers from '@/routes/servers';
 
 defineOptions({
@@ -48,6 +52,18 @@ const props = defineProps<{
         servers_count: number;
         dependents_count: number;
     }[];
+    licenses: {
+        expired: number;
+        critical: number;
+        expiring: number;
+        items: {
+            id: number;
+            name: string;
+            vendor: string | null;
+            expires_at: string;
+            days_left: number;
+        }[];
+    };
     obsoleteServers: {
         id: number;
         hostname: string;
@@ -248,6 +264,42 @@ const date = (iso: string) =>
                 </p>
             </Panel>
         </div>
+
+        <Panel
+            v-if="licenses.items.length"
+            title="Licences à renouveler"
+            :description="`${licenses.expired} expirée(s) · ${licenses.critical} sous 30 jours · ${licenses.expiring} sous 90 jours`"
+            body-class="p-0"
+        >
+            <template #actions>
+                <Link
+                    :href="licenses_.index({ query: { status: 'due' } })"
+                    class="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                    ><KeyRound class="size-3.5" /> Toutes
+                    <ArrowRight class="size-3"
+                /></Link>
+            </template>
+            <ul class="grid divide-y md:grid-cols-2 md:divide-y-0">
+                <li
+                    v-for="l in licenses.items"
+                    :key="l.id"
+                    class="flex items-center justify-between gap-3 border-b px-4 py-2.5 text-sm md:odd:border-r"
+                >
+                    <span class="min-w-0">
+                        <Link
+                            :href="licenses_.show(l.id)"
+                            class="block truncate font-medium hover:text-primary"
+                            >{{ l.name }}</Link
+                        >
+                        <span class="text-xs text-muted-foreground"
+                            >{{ l.vendor ?? '—' }} ·
+                            {{ formatDate(l.expires_at) }}</span
+                        >
+                    </span>
+                    <DeadlineBadge :days="l.days_left" />
+                </li>
+            </ul>
+        </Panel>
 
         <Panel
             v-if="obsoleteServers.length"

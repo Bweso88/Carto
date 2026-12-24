@@ -45,6 +45,19 @@ class HandleInertiaRequests extends Middleware
                     'manageUsers' => (bool) $request->user()?->canManageUsers(),
                 ],
             ],
+            // Cloche : les 8 dernières notifications, chargées à chaque page (volume très faible)
+            'notifications' => fn () => $request->user() ? [
+                'unread' => $request->user()->unreadNotifications()->count(),
+                'items' => $request->user()->notifications()->latest()->limit(8)->get()->map(fn ($n) => [
+                    'id' => $n->id,
+                    'title' => $n->data['title'] ?? 'Notification',
+                    'message' => $n->data['message'] ?? '',
+                    'days_left' => $n->data['days_left'] ?? null,
+                    'test' => (bool) ($n->data['test'] ?? false),
+                    'read' => $n->read_at !== null,
+                    'created_at' => $n->created_at->toIso8601String(),
+                ]),
+            ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

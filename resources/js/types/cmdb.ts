@@ -234,3 +234,42 @@ export type ImpactReport = {
         score: number;
     };
 };
+
+export type License = {
+    id: number;
+    name: string;
+    reference: string | null;
+    type: EnumValue;
+    status: EnumValue;
+    vendor?: { id: number; name: string } | null;
+    application?: { id: number; code: string; name: string } | null;
+    quantity: number | null;
+    metric: string | null;
+    cost: number | null;
+    currency: string;
+    billing_period: EnumValue;
+    starts_at: string | null;
+    expires_at: string | null;
+    days_left: number | null;
+    auto_renew: boolean;
+    thresholds: number[];
+    custom_thresholds: boolean;
+    next_alert: { date: string; threshold: number } | null;
+    recipients?: { id: number; name: string; email: string }[];
+    recipients_count?: number;
+    extra_recipients: string[];
+    notes: string | null;
+    updated_at: string | null;
+};
+
+export type NotificationItem = {
+    id: string;
+    title: string;
+    message: string;
+    days_left: number | null;
+    test: boolean;
+    read: boolean;
+    created_at: string;
+};
+
+export type NotificationFeed = { unread: number; items: NotificationItem[] };
