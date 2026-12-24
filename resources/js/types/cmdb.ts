@@ -61,6 +61,11 @@ export type Server = {
     cpu_cores: number | null;
     ram_gb: number | null;
     storage_gb: number | null;
+    disk_count: number | null;
+    nic_count: number | null;
+    networks: string[];
+    vlans: number[];
+    cluster: string | null;
     commissioned_at: string | null;
     warranty_end_at: string | null;
     description: string | null;

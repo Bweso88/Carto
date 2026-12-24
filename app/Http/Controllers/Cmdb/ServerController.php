@@ -123,7 +123,9 @@ class ServerController extends Controller
                 ...$server->only([
                     'hostname', 'fqdn', 'environment_id', 'site_id', 'os_id', 'owner_team_id', 'host_id',
                     'manufacturer_id', 'model', 'serial_number', 'cpu_cores', 'ram_gb', 'storage_gb', 'description',
+                    'disk_count', 'nic_count', 'cluster',
                 ]),
+                'networks_text' => implode("\n", $server->networks ?? []),
                 'kind' => $server->kind->value,
                 'status' => $server->status->value,
                 'criticality' => $server->criticality?->value,

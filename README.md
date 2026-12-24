@@ -97,6 +97,16 @@ vérifier l'aperçu (créations, mises à jour, avertissements), puis confirmer.
   une valeur existante. Relancer le même fichier ne crée aucun doublon.
 - En ligne de commande : `php artisan merimap:import-servers fichier.xlsx --dry-run`
 
+## Import d'un inventaire VMware
+
+**Serveurs → Importer** accepte directement l'export **RVTools** (onglet _vInfo_, en-têtes anglais).
+Sont repris : nom de la VM, FQDN, CPU, mémoire et capacité disque (converties en Go), nombre de
+disques et de cartes réseau, adresse IP principale, réseaux / VLAN (_Network #1…#8_), datacenter
+(→ site), cluster, hôte ESXi (→ serveur physique, créé s'il n'existe pas) et système d'exploitation.
+Les réplicas Veeam (`…_replica`) passent en « Secours », les VM éteintes en « Arrêté » ; les modèles
+et les VM système vCLS sont écartés. Les serveurs déjà connus sont mis à jour sans perdre leurs
+informations (une description existante n'est jamais remplacée).
+
 ## Alertes de licences
 
 Chaque licence a une date d'échéance et des destinataires : comptes MeriMap et/ou adresses e-mail

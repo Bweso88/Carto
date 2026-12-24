@@ -41,6 +41,8 @@ type PlanRow = {
     errors: string[];
 };
 type Plan = {
+    source?: 'vmware' | null;
+    skipped?: { name: string; reason: string }[];
     columns: Record<string, string>;
     unknown_columns: string[];
     rows: PlanRow[];
@@ -157,7 +159,7 @@ function cancel() {
         <PageHeader
             eyebrow="Catalogue CMDB"
             title="Importer des serveurs"
-            description="Depuis un fichier Excel (.xlsx) ou CSV. Un aperçu est affiché avant tout enregistrement."
+            description="Depuis un fichier Excel (.xlsx, .xls) ou CSV, y compris un inventaire VMware exporté par RVTools (onglet vInfo). Un aperçu est affiché avant tout enregistrement."
         >
             <template #actions>
                 <Button
@@ -323,6 +325,28 @@ function cancel() {
                         ><AlertTriangle class="size-3" />
                         {{ warningCount }} avertissement(s)</ToneBadge
                     >
+                </div>
+                <div
+                    v-if="pending.plan.source === 'vmware'"
+                    class="mt-3 rounded border border-sky-300/60 bg-sky-50 p-2 text-xs text-sky-900 dark:border-sky-700/50 dark:bg-sky-950/30 dark:text-sky-100"
+                >
+                    <strong>Inventaire VMware (RVTools) reconnu.</strong>
+                    Mémoire et disques convertis en Go, hôte, datacenter (site),
+                    cluster, réseaux / VLAN et système d'exploitation repris.
+                    Les réplicas passent en « Secours », les VM éteintes en «
+                    Arrêté ».
+                    <template v-if="pending.plan.skipped?.length">
+                        <br />Écartées ({{ pending.plan.skipped.length }}) :
+                        <span
+                            v-for="(x, i) in pending.plan.skipped"
+                            :key="x.name"
+                            :title="x.reason"
+                            class="font-mono"
+                            >{{ i ? ', ' : '' }}{{ x.name }}</span
+                        >
+                        — modèles et VM système du cluster, qui ne sont pas des
+                        serveurs.
+                    </template>
                 </div>
                 <div
                     class="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"

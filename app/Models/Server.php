@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'hostname', 'fqdn', 'kind', 'status', 'criticality',
     'environment_id', 'site_id', 'os_id', 'owner_team_id', 'host_id',
-    'manufacturer_id', 'model', 'serial_number', 'cpu_cores', 'ram_gb', 'storage_gb',
+    'manufacturer_id', 'model', 'serial_number', 'cpu_cores', 'ram_gb', 'storage_gb', 'disk_count', 'nic_count', 'networks', 'cluster',
     'commissioned_at', 'warranty_end_at', 'description', 'kerberos_id',
 ])]
 class Server extends Model
@@ -38,6 +38,7 @@ class Server extends Model
         return [
             'kind' => ServerKind::class,
             'status' => ServerStatus::class,
+            'networks' => 'array',
             'criticality' => Criticality::class,
             'commissioned_at' => 'date',
             'warranty_end_at' => 'date',
@@ -55,6 +56,11 @@ class Server extends Model
         $query->where(fn (Builder $q) => $q
             ->whereLike('hostname', $like)
             ->orWhereLike('fqdn', $like)
+            // Réseaux / VLAN (« vlan9 », « PG_Vlan27 »…) : colonne JSON, sensible à la casse sous MySQL/MariaDB
+            ->when(in_array($q->getConnection()->getDriverName(), ['mysql', 'mariadb'], true),
+                fn (Builder $q) => $q->orWhereRaw('LOWER(CAST(`networks` AS CHAR)) LIKE ?', [mb_strtolower($like)]),
+                fn (Builder $q) => $q->orWhereLike('networks', $like))
+            ->orWhereLike('cluster', $like)
             ->orWhereHas('ipAddresses', fn (Builder $ip) => $ip->whereLike('address', $like)));
     }
 

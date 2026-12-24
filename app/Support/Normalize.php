@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Criticality;
 use App\Enums\ServerKind;
+use App\Enums\ServerStatus;
 use Illuminate\Support\Str;
 
 /**
@@ -39,6 +40,11 @@ final class Normalize
     public static function operatingSystem(?string $label): ?array
     {
         $label = trim((string) $label, " \t\n\r\0\x0B'\"");
+        // Libellés VMware : « Microsoft Windows Server 2019 (64-bit) », « Other 3.x or later Linux (64-bit) »
+        $label = trim(preg_replace(['/\((?:32|64)-bit\)/i', '/^microsoft\s+/i'], '', $label));
+        if (preg_match('/^other\b.*linux/i', $label)) {
+            return ['Linux (autre)', ''];
+        }
         if ($label === '') {
             return null;
         }
@@ -58,6 +64,40 @@ final class Normalize
         }
 
         return [$label, ''];
+    }
+
+    /**
+     * Numéros de VLAN lus dans des noms de réseaux VMware : « PG_Vlan99_ExtF5 » -> 99.
+     *
+     * @param  list<string>  $networks
+     * @return list<int>
+     */
+    public static function vlans(array $networks): array
+    {
+        $ids = [];
+        foreach ($networks as $n) {
+            if (preg_match('/vlan[\s_-]*(\d{1,4})/i', (string) $n, $m)) {
+                $ids[] = (int) $m[1];
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    public static function serverStatus(?string $label): ?ServerStatus
+    {
+        $k = self::key($label);
+
+        return match (true) {
+            $k === '' => null,
+            in_array($k, ['actif', 'active', 'en service', 'production', 'poweredon', 'allume', 'running'], true) => ServerStatus::Active,
+            in_array($k, ['secours', 'replica', 'standby', 'dr', 'pra'], true) => ServerStatus::Standby,
+            in_array($k, ['arrete', 'eteint', 'poweredoff', 'stopped', 'off', 'inactif'], true) => ServerStatus::Stopped,
+            str_contains($k, 'maintenance') => ServerStatus::Maintenance,
+            str_contains($k, 'decom') || in_array($k, ['retire', 'supprime', 'hors service'], true) => ServerStatus::Decommissioned,
+            in_array($k, ['prevu', 'planifie', 'planned', 'a venir'], true) => ServerStatus::Planned,
+            default => null,
+        };
     }
 
     public static function criticality(?string $label): ?Criticality

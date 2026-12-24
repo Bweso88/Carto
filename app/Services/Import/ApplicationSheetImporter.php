@@ -407,7 +407,7 @@ final class ApplicationSheetImporter
     }
 
     /**
-     * « CLM/DAI », « DIDSI_DT », « ALL », « All_RH Workflow » -> domaines métier + public utilisateur.
+     * « DAF/DRH », « DSI_ETUDES », « ALL », « All_Paie » -> domaines métier + public utilisateur.
      *
      * @param  list<string>  $users
      * @return array{0: list<string>, 1: string|null}

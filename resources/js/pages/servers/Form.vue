@@ -56,6 +56,10 @@ const form = useForm({
     cpu_cores: str(props.values.cpu_cores),
     ram_gb: str(props.values.ram_gb),
     storage_gb: str(props.values.storage_gb),
+    disk_count: str(props.values.disk_count),
+    nic_count: str(props.values.nic_count),
+    cluster: str(props.values.cluster),
+    networks_text: str(props.values.networks_text) ?? '',
     commissioned_at: str(props.values.commissioned_at),
     warranty_end_at: str(props.values.warranty_end_at),
     description: str(props.values.description),
@@ -233,6 +237,50 @@ const ipError = () =>
                                 v-model="form.storage_gb"
                                 type="number"
                                 min="1"
+                        /></FormField>
+                        <FormField
+                            label="Nombre de disques"
+                            for="disk_count"
+                            :error="form.errors.disk_count"
+                            ><Input
+                                id="disk_count"
+                                v-model="form.disk_count"
+                                type="number"
+                                min="0"
+                        /></FormField>
+                        <FormField
+                            label="Cartes réseau"
+                            for="nic_count"
+                            :error="form.errors.nic_count"
+                            ><Input
+                                id="nic_count"
+                                v-model="form.nic_count"
+                                type="number"
+                                min="0"
+                        /></FormField>
+                        <FormField
+                            label="Réseaux / VLAN"
+                            for="networks_text"
+                            :error="
+                                Object.entries(form.errors).find(([k]) =>
+                                    k.startsWith('networks'),
+                                )?.[1]
+                            "
+                            hint="Un par ligne, ex. PG_Vlan9"
+                            ><TextArea
+                                id="networks_text"
+                                v-model="form.networks_text"
+                                :rows="2"
+                                class="font-mono text-xs"
+                        /></FormField>
+                        <FormField
+                            label="Cluster"
+                            for="cluster"
+                            :error="form.errors.cluster"
+                            ><Input
+                                id="cluster"
+                                v-model="form.cluster"
+                                placeholder="ex. CLUSTER-PROD"
                         /></FormField>
                         <FormField
                             label="Mise en service"

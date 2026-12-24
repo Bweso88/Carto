@@ -29,6 +29,8 @@ const map: Record<string, Tone> = {
     saas: 'neutral',
     database: 'accent',
     // état d'une licence
+    standby: 'info',
+    stopped: 'neutral',
     expired: 'danger',
     expiring: 'warning',
     unlimited: 'neutral',

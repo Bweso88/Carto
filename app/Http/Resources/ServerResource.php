@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Server;
+use App\Support\Normalize;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -36,6 +37,11 @@ class ServerResource extends JsonResource
             'cpu_cores' => $this->cpu_cores,
             'ram_gb' => $this->ram_gb,
             'storage_gb' => $this->storage_gb,
+            'disk_count' => $this->disk_count,
+            'nic_count' => $this->nic_count,
+            'networks' => $this->networks ?? [],
+            'vlans' => Normalize::vlans($this->networks ?? []),
+            'cluster' => $this->cluster,
             'commissioned_at' => $this->commissioned_at?->toDateString(),
             'warranty_end_at' => $this->warranty_end_at?->toDateString(),
             'description' => $this->description,

@@ -22,7 +22,12 @@ class ServerRequest extends FormRequest
     {
         // Les adresses IP arrivent en texte libre : une par ligne (ou séparées par , ;)
         $ips = preg_split('/[\s,;]+/', (string) $this->input('ip_addresses_text'), -1, PREG_SPLIT_NO_EMPTY);
-        $this->merge(['ip_addresses' => array_values(array_unique($ips))]);
+        // Réseaux / VLAN : un par ligne ou séparés par des virgules
+        $networks = preg_split('/\s*[,;\n]+\s*/', trim((string) $this->input('networks_text')), -1, PREG_SPLIT_NO_EMPTY);
+        $this->merge([
+            'ip_addresses' => array_values(array_unique($ips)),
+            'networks' => array_values(array_unique($networks)) ?: null,
+        ]);
     }
 
     /** @return array<string, mixed> */
@@ -49,6 +54,11 @@ class ServerRequest extends FormRequest
             'cpu_cores' => ['nullable', 'integer', 'min:1', 'max:4096'],
             'ram_gb' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'storage_gb' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+            'disk_count' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'nic_count' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'networks' => ['nullable', 'array', 'max:32'],
+            'networks.*' => ['string', 'max:100'],
+            'cluster' => ['nullable', 'string', 'max:100'],
             'commissioned_at' => ['nullable', 'date'],
             'warranty_end_at' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -83,6 +93,7 @@ class ServerRequest extends FormRequest
             'environment_id' => 'environnement', 'site_id' => 'site', 'os_id' => 'système', 'host_id' => 'hôte',
             'owner_team_id' => 'équipe', 'manufacturer_id' => 'constructeur', 'ip_addresses.*' => 'adresse IP',
             'cpu_cores' => 'cœurs CPU', 'ram_gb' => 'mémoire', 'storage_gb' => 'stockage',
+            'disk_count' => 'nombre de disques', 'nic_count' => 'nombre de cartes réseau', 'networks.*' => 'réseau', 'cluster' => 'cluster',
         ];
     }
 

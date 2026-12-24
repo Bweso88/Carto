@@ -247,6 +247,24 @@ const date = (d: string | null) =>
                                 </div>
                             </template>
                         </DataItem>
+                        <DataItem label="Réseau / VLAN">
+                            <div
+                                v-if="server.networks?.length"
+                                class="flex flex-wrap justify-end gap-1"
+                            >
+                                <ToneBadge
+                                    v-for="n in server.networks"
+                                    :key="n"
+                                    tone="info"
+                                    class="font-mono"
+                                    :title="n"
+                                    >{{ n }}</ToneBadge
+                                >
+                            </div>
+                        </DataItem>
+                        <DataItem label="Cluster">{{
+                            server.cluster
+                        }}</DataItem>
                         <DataItem label="Système">
                             <template v-if="server.os">
                                 {{ server.os.label }}
@@ -296,7 +314,7 @@ const date = (d: string | null) =>
                             server.ram_gb ||
                             server.storage_gb
                         "
-                        class="grid grid-cols-3 gap-2 py-3"
+                        class="grid grid-cols-3 gap-2 pt-3"
                     >
                         <div class="rounded border bg-muted/40 p-2 text-center">
                             <Cpu
@@ -338,6 +356,28 @@ const date = (d: string | null) =>
                             </div>
                         </div>
                     </div>
+                    <p
+                        v-if="
+                            server.disk_count !== null ||
+                            server.nic_count !== null
+                        "
+                        class="pt-1.5 pb-2 text-center font-mono text-xs text-muted-foreground"
+                    >
+                        <template v-if="server.disk_count !== null"
+                            >{{ server.disk_count }} disque(s)</template
+                        >
+                        <template
+                            v-if="
+                                server.disk_count !== null &&
+                                server.nic_count !== null
+                            "
+                        >
+                            ·
+                        </template>
+                        <template v-if="server.nic_count !== null"
+                            >{{ server.nic_count }} carte(s) réseau</template
+                        >
+                    </p>
                     <dl>
                         <DataItem label="Constructeur">{{
                             server.manufacturer?.name

@@ -230,6 +230,13 @@ const exportUrl = computed(
                                 >
                                     {{ s.primary_ip ?? '—' }}
                                 </div>
+                                <div
+                                    v-if="s.vlans?.length"
+                                    class="font-mono text-[11px] text-muted-foreground"
+                                    :title="s.networks.join(', ')"
+                                >
+                                    VLAN {{ s.vlans.join(', ') }}
+                                </div>
                             </td>
                             <td class="px-4 py-2.5">
                                 <span class="text-sm">{{ s.kind?.label }}</span>
