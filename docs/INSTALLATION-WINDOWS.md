@@ -103,6 +103,33 @@ php artisan kerberos:import --dry-run
 php artisan kerberos:import
 ```
 
+## Variante : MeriMap dans un sous-dossier (http://serveur/merimap)
+
+Pour partager le port 80 avec d'autres applications du serveur :
+
+1. Placez MeriMap **hors** de `htdocs` (ex. `C:\xampp\merimap`) : seul `public` doit être servi.
+2. Dans `httpd-vhosts.conf` :
+
+    ```apache
+    Alias /merimap "C:/xampp/merimap/public"
+    <Directory "C:/xampp/merimap/public">
+        AllowOverride None
+        Require all granted
+        DirectoryIndex index.php
+        FallbackResource /merimap/index.php
+    </Directory>
+    ```
+
+3. Dans `.env` : `APP_URL=http://serveur/merimap`.
+4. L'interface doit être **compilée pour ce sous-dossier** :
+
+    ```sh
+    APP_URL=http://serveur/merimap ASSET_URL=/merimap npm run build
+    ```
+
+    (sous PowerShell : `$env:APP_URL="http://serveur/merimap"; $env:ASSET_URL="/merimap"; npm run build`).
+    Ne laissez pas `ASSET_URL` dans `.env` : il ne sert qu'à la compilation.
+
 ## 7. Alertes de licences (planificateur)
 
 Les alertes d'échéance des licences sont envoyées par le planificateur Laravel, qui doit tourner

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cmdb;
 
 use App\Http\Controllers\Controller;
+use App\Models\License;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -15,9 +16,12 @@ class NotificationController extends Controller
         $notification = $request->user()->notifications()->findOrFail($id);
         $notification->markAsRead();
 
-        $url = (string) ($notification->data['url'] ?? '');
+        // On reconstruit l'adresse depuis la route : fonctionne aussi quand MeriMap est dans un sous-dossier
+        $licenseId = $notification->data['license_id'] ?? null;
 
-        return str_starts_with($url, '/') && ! str_starts_with($url, '//') ? redirect($url) : to_route('dashboard');
+        return $licenseId && License::withTrashed()->whereKey($licenseId)->exists()
+            ? to_route('licenses.show', $licenseId)
+            : to_route('dashboard');
     }
 
     public function readAll(Request $request): RedirectResponse

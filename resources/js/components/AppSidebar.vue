@@ -30,7 +30,8 @@ import servers from '@/routes/servers';
 import type { NavItem } from '@/types';
 
 const page = usePage();
-// Une rubrique reste active sur ses sous-pages (/servers/12, /servers/create…)
+// Une rubrique reste active sur ses sous-pages (/servers/12, /servers/create…).
+// Les adresses viennent des routes : elles incluent le sous-dossier éventuel (/merimap).
 const startsWith = (prefix: string) =>
     page.url === prefix ||
     page.url.startsWith(`${prefix}/`) ||
@@ -42,31 +43,31 @@ const consoleItems = computed<NavItem[]>(() => [
         title: 'Applications',
         href: applications.index(),
         icon: AppWindow,
-        isActive: startsWith('/applications'),
+        isActive: startsWith(applications.index().url),
     },
     {
         title: 'Serveurs',
         href: servers.index(),
         icon: Server,
-        isActive: startsWith('/servers'),
+        isActive: startsWith(servers.index().url),
     },
     {
         title: 'Topologie & flux',
         href: topology(),
         icon: Network,
-        isActive: startsWith('/topology'),
+        isActive: startsWith(topology().url),
     },
     {
         title: "Analyse d'impact",
         href: impact(),
         icon: Flame,
-        isActive: startsWith('/impact'),
+        isActive: startsWith(impact().url),
     },
     {
         title: 'Licences',
         href: licenses.index(),
         icon: KeyRound,
-        isActive: startsWith('/licenses'),
+        isActive: startsWith(licenses.index().url),
     },
 ]);
 
@@ -75,7 +76,7 @@ const adminItems = computed<NavItem[]>(() => [
         title: 'Référentiels',
         href: references.index(),
         icon: Library,
-        isActive: startsWith('/references'),
+        isActive: startsWith(references.index().url),
     },
 ]);
 </script>
